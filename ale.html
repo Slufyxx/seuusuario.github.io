@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Barbearia Estrela Popular</title>
+  <style>
+    body { margin:0; font-family: Arial, Helvetica, sans-serif; background:#0f0f0f; color:#fff; text-align:center; }
+    header { background:#1c1c1c; padding:20px; font-size:28px; font-weight:bold; letter-spacing:2px; }
+    .container { padding:20px; }
+    .card { background:#1e1e1e; padding:20px; border-radius:12px; display:inline-block; margin:10px; min-width:320px; }
+    input, select, button { padding:10px; margin:6px 0; width:90%; border-radius:6px; border:none; font-size:14px; }
+    button { background:#c59d5f; color:#000; font-weight:bold; cursor:pointer; }
+    button:hover { opacity:0.85; }
+    .hidden { display:none; }
+    .tabs { display:flex; justify-content:center; margin-bottom:15px; }
+    .tab { flex:1; padding:10px; cursor:pointer; background:#2a2a2a; border-radius:8px 8px 0 0; }
+    .tab.active { background:#c59d5f; color:#000; font-weight:bold; }
+    .barbeiro { margin-top:30px; }
+    .horarios { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; margin-top:10px; }
+    .hora { padding:8px 10px; border-radius:6px; font-size:13px; cursor:pointer; min-width:60px; }
+    .livre { background:#2e7d32; }
+    .ocupado { background:#b71c1c; cursor:not-allowed; }
+    .almoco { background:#555; cursor:not-allowed; }
+    .topbar { margin-bottom:15px; }
+    .logout { background:#444; color:#fff; }
+    .link { color:#c59d5f; cursor:pointer; font-size:13px; }
+  </style>
+</head>
+<body>
+
+<header>Barbearia Estrela Popular</header>
+
+<div class="container">
+  <div id="authArea" class="card">
+    <div class="tabs">
+      <div class="tab active" onclick="mostrarLogin()">Entrar</div>
+      <div class="tab" onclick="mostrarCadastro()">Criar Conta</div>
+    </div>
+
+    <div id="loginBox">
+      <input type="text" id="loginUser" placeholder="Usuário">
+      <input type="password" id="loginPass" placeholder="Senha">
+      <label><input type="checkbox" onclick="toggleSenha('loginPass')"> Mostrar senha</label>
+      <button onclick="login()">Entrar</button>
+      <div class="link" onclick="recuperarSenha()">Esqueci minha senha</div>
+    </div>
+
+    <div id="registerBox" class="hidden">
+      <input type="text" id="regUser" placeholder="Novo usuário">
+      <input type="password" id="regPass" placeholder="Nova senha">
+      <label><input type="checkbox" onclick="toggleSenha('regPass')"> Mostrar senha</label>
+      <select id="regTipo" onchange="verificarTipo()">
+        <option value="cliente">Cliente</option>
+        <option value="barbeiro">Barbeiro</option>
+      </select>
+      <input type="password" id="adminCode" class="hidden" placeholder="Código secreto para barbeiro">
+      <button onclick="register()">Criar Conta</button>
+    </div>
+    <p id="authMsg"></p>
+  </div>
+
+  <div id="appArea" class="hidden">
+    <div class="topbar">
+      <span id="welcome"></span><br>
+      <button class="logout" onclick="logout()">Sair</button>
+    </div>
+    <div id="clienteArea">
+      <h2>Escolha um horário</h2>
+      <div id="barbeiros"></div>
+    </div>
+    <div id="barbeiroArea" class="hidden">
+      <h2>Seus agendamentos</h2>
+      <div id="listaAgendamentos"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const barbeiros = ["alek", "Carlos", "Marcos"];
+const inicio = 8;
+const fim = 19;
+const almocoInicio = 12;
+const almocoFim = 13;
+const ADMIN_SECRET = "estrela123"; // só você sabe
+const WHATS_NUMERO = "5511994683367";
+
+function toggleSenha(id){ document.getElementById(id).type ^= 'password' ? 'text' : 'password'; }
+
+function verificarTipo(){
+  adminCode.classList.toggle("hidden", regTipo.value !== "barbeiro");
+}
+
+function mostrarLogin(){ loginBox.classList.remove("hidden"); registerBox.classList.add("hidden"); setTab(0); authMsg.innerText=""; }
+function mostrarCadastro(){ registerBox.classList.remove("hidden"); loginBox.classList.add("hidden"); setTab(1); authMsg.innerText=""; }
+function setTab(i){ document.querySelectorAll('.tab').forEach((t,idx)=>t.classList.toggle('active',idx===i)); }
+
+function salvarUsuarios(u){ localStorage.setItem("users", JSON.stringify(u)); }
+function carregarUsuarios(){ return JSON.parse(localStorage.getItem("users")||"{}"); }
+function salvarAgendamentos(a){ localStorage.setItem("agendamentos", JSON.stringify(a)); }
+function carregarAgendamentos(){ return JSON.parse(localStorage.getItem("agendamentos")||"{}"); }
+
+function register(){
+  const u = regUser.value.trim();
+  const p = regPass.value.trim();
+  const tipo = regTipo.value;
+  const users = carregarUsuarios();
+
+  if(!u||!p) return authMsg.innerText="Preencha usuário e senha";
+  if(users[u]) return authMsg.innerText="Usuário já existe";
+
+  if(tipo === "barbeiro" && adminCode.value !== ADMIN_SECRET)
+    return authMsg.innerText = "Código secreto inválido para barbeiro";
+
+  users[u] = { senha:p, tipo };
+  salvarUsuarios(users);
+  authMsg.innerText="Conta criada! Faça login.";
+  mostrarLogin();
+}
+
+function login(){
+  const u = loginUser.value.trim();
+  const p = loginPass.value.trim();
+  const users = carregarUsuarios();
+  if(!users[u]||users[u].senha!==p) return authMsg.innerText="Login inválido";
+  localStorage.setItem("logado", u);
+  iniciarApp();
+}
+
+function recuperarSenha(){ const u = prompt("Digite seu usuário:"); const users = carregarUsuarios(); if(users[u]) alert("Sua senha é: " + users[u].senha); else alert("Usuário não encontrado"); }
+function logout(){ localStorage.removeItem("logado"); location.reload(); }
+
+function iniciarApp(){
+  authArea.classList.add("hidden");
+  appArea.classList.remove("hidden");
+  const user = localStorage.getItem("logado");
+  const dados = carregarUsuarios()[user];
+  welcome.innerText = `Bem-vindo, ${user} (${dados.tipo})`;
+  if(dados.tipo === "barbeiro"){ clienteArea.classList.add("hidden"); barbeiroArea.classList.remove("hidden"); verAgendamentosBarbeiro(user); }
+  else montarAgenda();
+}
+
+function montarAgenda(){
+  const div = document.getElementById("barbeiros"); div.innerHTML="";
+  const ag = carregarAgendamentos();
+  barbeiros.forEach(nome=>{
+    const card = document.createElement("div"); card.className="barbeiro card";
+    card.innerHTML = `<h3>${nome}</h3>`;
+    const horariosDiv = document.createElement("div"); horariosDiv.className="horarios";
+    for(let h=inicio; h<=fim; h++){
+      const btn = document.createElement("div"); btn.classList.add("hora"); btn.innerText=h+":00";
+      if(h>=almocoInicio && h<almocoFim){ btn.classList.add("almoco"); btn.innerText+=" Almoço"; }
+      else if(ag[nome]&&ag[nome][h]){ btn.classList.add("ocupado"); btn.onclick=()=>cancelar(nome,h); }
+      else { btn.classList.add("livre"); btn.onclick=()=>agendar(nome,h); }
+      horariosDiv.appendChild(btn);
+    }
+    card.appendChild(horariosDiv); div.appendChild(card);
+  });
+}
+
+function agendar(barbeiro,hora){
+  const user = localStorage.getItem("logado");
+  const ag = carregarAgendamentos();
+  if(!ag[barbeiro]) ag[barbeiro]={};
+  ag[barbeiro][hora]={cliente:user, criado:Date.now()};
+  salvarAgendamentos(ag);
+
+  const mensagem = `Novo agendamento na Barbearia Estrela Popular:%0ACliente: ${user}%0ABarbeiro: ${barbeiro}%0AHorário: ${hora}:00%0A%0ATolerância de atraso: 15 minutos.`;
+  window.open(`https://wa.me/${WHATS_NUMERO}?text=${mensagem}`, '_blank');
+
+  montarAgenda();
+}
+
+function cancelar(barbeiro,hora){ const ag = carregarAgendamentos(); const a = ag[barbeiro][hora]; if(Date.now() > a.criado + 3*60*60*1000) return alert("Limite de 3h para cancelar expirou"); delete ag[barbeiro][hora]; salvarAgendamentos(ag); montarAgenda(); }
+
+function verAgendamentosBarbeiro(nome){ const lista = document.getElementById("listaAgendamentos"); lista.innerHTML=""; const ag = carregarAgendamentos()[nome]||{}; Object.keys(ag).forEach(h=>{ const p=document.createElement("p"); p.innerText = `Horário ${h}:00 - Cliente: ${ag[h].cliente}`; lista.appendChild(p); }); }
+
+window.onload=()=>{ if(localStorage.getItem("logado")) iniciarApp(); }
+</script>
+</body>
+</html>
